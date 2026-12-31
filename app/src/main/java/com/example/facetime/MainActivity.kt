@@ -199,4 +199,4 @@ fun toggleFav(c:Context,name:String){
 }
 fun clearRecents(c:Context){
  c.getSharedPreferences("ft",Context.MODE_PRIVATE).edit().remove("recents").apply()}
-}
+
