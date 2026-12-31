@@ -84,3 +84,33 @@ fun FaceTimeApp() {
 
 @Composable
 fun CallScreen
+(name: String, onEnd: () -> Unit) {
+    var muted by remember { mutableStateOf(false) }
+    var camOff by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E))) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(110.dp).clip(CircleShape).background(Color(0xFF636366)), contentAlignment = Alignment.Center) {
+                Text(name.first().toString(), fontSize = 44.sp, color = Color.White)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(name, fontSize = 28.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("connecting...", color = Color.Gray)
+        }
+        Box(Modifier.align(Alignment.TopEnd).padding(20.dp).size(100.dp, 140.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF3A3A3C)), contentAlignment = Alignment.Center) {
+            Icon(if (camOff) Icons.Default.VideocamOff else Icons.Default.Person, null, tint = Color.White)
+        }
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            CallBtn(if (muted) Icons.Default.MicOff else Icons.Default.Mic, Color(0xFF2C2C2E)) { muted = !muted }
+            CallBtn(if (camOff) Icons.Default.VideocamOff else Icons.Default.Videocam, Color(0xFF2C2C2E)) { camOff = !camOff }
+            CallBtn(Icons.Default.CallEnd, Color.Red) { onEnd() }
+            CallBtn(Icons.Default.Cameraswitch, Color(0xFF2C2C2E)) {}
+        }
+    }
+}
+
+@Composable
+fun CallBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, onClick: () -> Unit) {
+    IconButton(onClick, Modifier.size(62.dp).clip(CircleShape).background(bg)) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp))
+    }
+}
