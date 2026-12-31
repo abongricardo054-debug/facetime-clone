@@ -46,7 +46,7 @@ fun link(c:String)="https://meet.jit.si/FaceTime26-$c"
  val ctx=LocalContext.current;var tick by remember{mutableStateOf(0)};var audioOnly by remember{mutableStateOf(false)};var incoming by remember{mutableStateOf<List<String>?>(null)}
  var contacts by remember{mutableStateOf(loadContacts(ctx))}
  var search by remember{mutableStateOf("")}
- var room by remember{mutableStateOf<String?>(null)}
+ var room by remember{mutableStateOf<String?>(null)};var audio by remember{mutableStateOf(false)}
  var showNew by remember{mutableStateOf(false)}
  var linkCode by remember{mutableStateOf<String?>(null)}
  var pending by remember{mutableStateOf<Contact?>(null)}
