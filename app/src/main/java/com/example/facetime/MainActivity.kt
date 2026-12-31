@@ -156,8 +156,8 @@ fun link(c:String)="https://meet.jit.si/FaceTime26-$c"
     webChromeClient=object:WebChromeClient(){
      override fun onPermissionRequest(r:PermissionRequest){r.grant(r.resources)}
     }
-    loadUrl(link(room)+"#config.prejoinPageEnabled=false&config.disableDeepLinking=true")
-   }
+    loadUrl(link(room)+"#config.prejoinPageEnabled=false&config.disableDeepLinking=true&config.startWithVideoMuted=$audio")
+    }
   },Modifier.fillMaxSize())
   Button(onLeave,Modifier.align(Alignment.TopStart).padding(16.dp),shape=RoundedCornerShape(24.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Red)){Text("Leave",color=Color.White)}
   Glass(Modifier.align(Alignment.TopEnd).padding(16.dp)){Text("Code $room",fontWeight=FontWeight.Bold)}
