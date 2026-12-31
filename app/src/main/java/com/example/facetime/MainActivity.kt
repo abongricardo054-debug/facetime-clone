@@ -52,7 +52,7 @@ fun link(c:String)="https://meet.jit.si/FaceTime26-$c"
  var pending by remember{mutableStateOf<Contact?>(null)}
  val perm=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){contacts=loadContacts(ctx)}
  LaunchedEffect(Unit){perm.launch(arrayOf(Manifest.permission.READ_CONTACTS,Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO))};LaunchedEffect(Unit){while(true){val p=ctx.getSharedPreferences("call",0);val n=p.getString("in_name",null);if(n!=null)incoming=listOf(n,p.getString("in_room","")?:"",p.getString("in_audio","0")?:"0");kotlinx.coroutines.delay(2000)}}
- if(room!=null){Call(audio,room!!){room=null};return};if(incoming!=null){val inc=incoming!!;AlertDialog(onDismissRequest={},title={Text("Incoming call")},text={Text(inc[0]+" is calling")},confirmButton={TextButton(onClick={ctx.getSharedPreferences("call",0).edit().clear().apply();audioOnly=inc.getOrElse(2){"0"}=="1";room=inc[1];incoming=null}){Text("Accept")}},dismissButton={TextButton(onClick={ctx.getSharedPreferences("call",0).edit().clear().apply();incoming=null}){Text("Decline")}})}
+ if(room!=null){Call(audioOnly,room!!){room=null};return};if(incoming!=null){val inc=incoming!!;AlertDialog(onDismissRequest={},title={Text("Incoming call")},text={Text(inc[0]+" is calling")},confirmButton={TextButton(onClick={ctx.getSharedPreferences("call",0).edit().clear().apply();audioOnly=inc.getOrElse(2){"0"}=="1";room=inc[1];incoming=null}){Text("Accept")}},dismissButton={TextButton(onClick={ctx.getSharedPreferences("call",0).edit().clear().apply();incoming=null}){Text("Decline")}})}
  Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFBFE3FF),Color(0xFFE8D7FF),Color(0xFFFFD6E8))))){
   Column(Modifier.fillMaxSize().padding(20.dp)){
    Spacer(Modifier.height(28.dp))
@@ -198,5 +198,5 @@ fun toggleFav(c:Context,name:String){
  p.edit().putStringSet("favs",s).apply()
 }
 fun clearRecents(c:Context){
- c.getSharedPreferences("ft",Context.MODE_PRIVATE).edit().remove("recents").ap cur current
+ c.getSharedPreferences("ft",Context.MODE_PRIVATE).edit().remove("recents").apply()}
 }
