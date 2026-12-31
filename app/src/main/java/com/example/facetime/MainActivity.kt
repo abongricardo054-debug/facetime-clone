@@ -1,116 +1,182 @@
 package com.example.facetime
-
+import android.Manifest
+import android.content.*
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.ContactsContract
+import android.webkit.*
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import kotlin.random.Random
 
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { FaceTimeApp() }
+data class Contact(val name:String,val number:String)
+class MainActivity:ComponentActivity(){override fun onCreate(b:Bundle?){super.onCreate(b);setContent{App()}}}
+
+fun loadContacts(c:Context):List<Contact>{
+ if(ContextCompat.checkSelfPermission(c,Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED)return emptyList()
+ val out=linkedMapOf<String,Contact>()
+ c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER),null,null,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" ASC")?.use{cur->
+  while(cur.moveToNext()){val n=cur.getString(0)?:"";val p=cur.getString(1)?:"";if(n.isNotBlank())out.putIfAbsent(n.lowercase(),Contact(n,p))}}
+ return out.values.toList()}
+fun code()= (100000..999999).random().toString()
+fun link(c:String)="https://meet.jit.si/FaceTime26-$c"
+
+@Composable fun Glass(mod:Modifier=Modifier,content:@Composable BoxScope.()->Unit){
+ Box(mod.clip(RoundedCornerShape(28.dp)).background(Color.White.copy(.55f)).border(1.dp,Color.White.copy(.8f),RoundedCornerShape(28.dp)).padding(16.dp),content=content)}
+
+@Composable fun App(){
+ val ctx=LocalContext.current
+ var contacts by remember{mutableStateOf(loadContacts(ctx))}
+ var search by remember{mutableStateOf("")}
+ var room by remember{mutableStateOf<String?>(null)}
+ var showNew by remember{mutableStateOf(false)}
+ var linkCode by remember{mutableStateOf<String?>(null)}
+ var pending by remember{mutableStateOf<Contact?>(null)}
+ val perm=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){contacts=loadContacts(ctx)}
+ LaunchedEffect(Unit){perm.launch(arrayOf(Manifest.permission.READ_CONTACTS,Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO))}
+ if(room!=null){Call(room!!){room=null};return}
+ Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFBFE3FF),Color(0xFFE8D7FF),Color(0xFFFFD6E8))))){
+  Column(Modifier.fillMaxSize().padding(20.dp)){
+   Spacer(Modifier.height(28.dp))
+   Text("FaceTime",fontSize=40.sp,fontWeight=FontWeight.Bold,color=Color.Black)
+   Text("iOS 26 Liquid Glass",color=Color.DarkGray)
+      Spacer(Modifier.height(12.dp))
+   Glass(Modifier.fillMaxWidth()){Column{
+    Text(nowText(),fontWeight=FontWeight.SemiBold)
+    Spacer(Modifier.height(8.dp))
+    Text("Last call",color=Color.DarkGray,fontSize=13.sp)
+    Text(lastText(ctx),fontWeight=FontWeight.Bold)
+   }}
+   Spacer(Modifier.height(18.dp))
+   OutlinedTextField(search,{search=it},Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(.6f)),placeholder={Text("Search contacts")},singleLine=true,shape=RoundedCornerShape(24.dp))
+   Spacer(Modifier.height(16.dp))
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    Button({showNew=true},Modifier.weight(1f).height(54.dp),shape=RoundedCornerShape(27.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF34C759))){Text("＋ New FaceTime",color=Color.White,maxLines=1)}
+    Button({linkCode=code()},Modifier.weight(1f).height(54.dp),shape=RoundedCornerShape(27.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.White.copy(.75f))){Text("🔗 Create Link",color=Color.Black,maxLines=1)}
+   }
+   Spacer(Modifier.height(18.dp))
+   if(contacts.isEmpty()){
+    Glass(Modifier.fillMaxWidth()){Column{
+     Text("No contacts shown",fontWeight=FontWeight.Bold,fontSize=18.sp)
+     Text("Allow Contactspermission, or your phone has no saved contacts.")
+     Spacer(Modifier.height(10.dp))
+     Button({perm.launch(arrayOf(Manifest.permission.READ_CONTACTS))}){Text("Allow Contacts")}
+    }}
+   }
+   LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp)){
+    items(contacts.filter{it.name.contains(search,true)}){ct->
+     Glass(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+      Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF8E8E93)),contentAlignment=Alignment.Center){Text(ct.name.take(1).uppercase(),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)}
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)){Text(ct.name,fontWeight=FontWeight.SemiBold,fontSize=17.sp,maxLines=1);Text(ct.number,color=Color.DarkGray,maxLines=1)}
+      IconButton({pending=ct;linkCode=code()}){Text("📹",fontSize=24.sp)}
+     }}
     }
+   }
+  }
+          }
+  if(showNew){
+  var input by remember{mutableStateOf("")}
+  AlertDialog(onDismissRequest={showNew=false},title={Text("New FaceTime")},text={Column{
+   Text("Enter the 6-digit code from a link, or paste the full link.")
+   Spacer(Modifier.height(10.dp))
+   OutlinedTextField(input,{input=it},placeholder={Text("Example 123456")},singleLine=true)
+  }},confirmButton={Button(onClick={
+   val clean=input.filter{it.isDigit()}.takeLast(6)
+   if(clean.length==6){showNew=false;room=clean}else Toast.makeText(ctx,"Enter a valid 6-digit code",Toast.LENGTH_SHORT).show()
+   if(clean.length==6)saveLast(ctx,"Joined call",clean)
+  }){Text("Join Call")}},dismissButton={TextButton({showNew=false}){Text("Cancel")}})
+ }
+ if(linkCode!=null){
+  val c=linkCode!!;val url=link(c)
+  AlertDialog(onDismissRequest={linkCode=null;pending=null},title={Text(if(pending!=null)"Call ${pending!!.name}" else "FaceTime Link")},text={Column{
+   Text("Share this link. When they open it, tap Join Call here and you will see/hear each other for real.")
+   Spacer(Modifier.height(10.dp));Text("Code: $c",fontWeight=FontWeight.Bold,fontSize=20.sp);Text(url)
+  }},confirmButton={Column{
+   Button(onClick={saveLast(ctx,pending?.name?:"FaceTime Link",c);linkCode=null;pending=null;room=c},Modifier.fillMaxWidth()){Text("Join Call Now")}
+   Button(onClick={
+    val i=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"Join my FaceTime call: $url Code: $c")}
+    ctx.startActivity(Intent.createChooser(i,"Share FaceTime link"))
+   },Modifier.fillMaxWidth()){Text("Share Link")}
+   TextButton(onClick={
+    val cm=ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText("FaceTime",url));Toast.makeText(ctx,"Link copied",Toast.LENGTH_SHORT).show()
+   },Modifier.fillMaxWidth()){Text("Copy Link")}
+  }},dismissButton={TextButton({linkCode=null;pending=null}){Text("Close")}})
+ }
 }
-
-data class Call(val name: String, val time: String, val missed: Boolean = false)
-
-@Composable
-fun FaceTimeApp() {
-    var inCall by remember { mutableStateOf<String?>(null) }
-    val calls = listOf(
-        Call("Mum", "Today, 5:42 PM"),
-        Call("John", "Today, 3:15 PM", true),
-        Call("Aisha", "Yesterday, 8:30 PM"),
-        Call("David", "Yesterday, 1:02 PM"),
-        Call("Sarah", "Monday, 9:47 AM", true)
-    )
-
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize(), color = Color.Black) {
-            if (inCall != null) {
-                CallScreen(inCall!!) { inCall = null }
-            } else {
-                Column(Modifier.padding(20.dp)) {
-                    Spacer(Modifier.height(30.dp))
-                    Text("FaceTime", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { inCall = "New Link" }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E)), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Link, null, tint = Color(0xFF30D158)); Spacer(Modifier.width(8.dp)); Text("Create Link", color = Color.White)
-                        }
-                        Button(onClick = { inCall = "Contact" }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30D158)), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.VideoCall, null); Spacer(Modifier.width(8.dp)); Text("New FaceTime")
-                        }
-                    }
-                    Spacer(Modifier.height(24.dp))
-                    LazyColumn {
-                        items(calls) { call ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF636366)), contentAlignment = Alignment.Center) {
-                                    Text(call.name.first().toString(), color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(call.name, color = if (call.missed) Color.Red else Color.White, fontSize = 17.sp)
-                                    Text("FaceTime Video • ${call.time}", color = Color.Gray, fontSize = 13.sp)
-                                }
-                                IconButton(onClick = { inCall = call.name }) { Icon(Icons.Default.Videocam, null, tint = Color(0xFF30D158)) }
-                                IconButton(onClick = { inCall = call.name }) { Icon(Icons.Default.Call, null, tint = Color(0xFF30D158)) }
-                            }
-                            HorizontalDivider(color = Color(0xFF2C2C2E))
-                        }
-                    }
-                }
-            }
-        }
+@Composable fun Call(room:String,onLeave:()->Unit){
+     val ctx=LocalContext.current
+ var retry by remember{mutableStateOf(0)}
+ val online=remember(retry){
+  val cm=ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+  val net=cm.activeNetwork
+  val caps=if(net==null)null else cm.getNetworkCapabilities(net)
+  caps!=null&&(caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)||caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)||caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))
+ }
+ if(!online){
+  Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFBFE3FF),Color(0xFFFFD6E8)))),contentAlignment=Alignment.Center){
+   Glass(Modifier.padding(24.dp)){Column(horizontalAlignment=Alignment.CenterHorizontally){
+    Text("📡",fontSize=44.sp)
+    Text("No Internet",fontSize=26.sp,fontWeight=FontWeight.Bold)
+    Text("Turn on Wi-Fi or mobile data. Calls cannot work offline.")
+    Spacer(Modifier.height(14.dp))
+    Button({retry++},Modifier.fillMaxWidth()){Text("Retry")}
+    TextButton(onLeave){Text("Leave")}
+   }}
+  }
+  return
+ }
+ Box(Modifier.fillMaxSize().background(Color.Black)){
+  AndroidView(factory={c->
+   WebView(c).apply{
+    settings.javaScriptEnabled=true
+    settings.domStorageEnabled=true
+    settings.mediaPlaybackRequiresUserGesture=false
+    settings.userAgentString="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+    webViewClient=WebViewClient()
+    webChromeClient=object:WebChromeClient(){
+     override fun onPermissionRequest(r:PermissionRequest){r.grant(r.resources)}
     }
+    loadUrl(link(room)+"#config.prejoinPageEnabled=false&config.disableDeepLinking=true")
+   }
+  },Modifier.fillMaxSize())
+  Button(onLeave,Modifier.align(Alignment.TopStart).padding(16.dp),shape=RoundedCornerShape(24.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Red)){Text("Leave",color=Color.White)}
+  Glass(Modifier.align(Alignment.TopEnd).padding(16.dp)){Text("Code $room",fontWeight=FontWeight.Bold)}
+ }
 }
-
-@Composable
-fun CallScreen
-(name: String, onEnd: () -> Unit) {
-    var muted by remember { mutableStateOf(false) }
-    var camOff by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E))) {
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(110.dp).clip(CircleShape).background(Color(0xFF636366)), contentAlignment = Alignment.Center) {
-                Text(name.first().toString(), fontSize = 44.sp, color = Color.White)
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(name, fontSize = 28.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("connecting...", color = Color.Gray)
-        }
-        Box(Modifier.align(Alignment.TopEnd).padding(20.dp).size(100.dp, 140.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF3A3A3C)), contentAlignment = Alignment.Center) {
-            Icon(if (camOff) Icons.Default.VideocamOff else Icons.Default.Person, null, tint = Color.White)
-        }
-        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            CallBtn(if (muted) Icons.Default.MicOff else Icons.Default.Mic, Color(0xFF2C2C2E)) { muted = !muted }
-            CallBtn(if (camOff) Icons.Default.VideocamOff else Icons.Default.Videocam, Color(0xFF2C2C2E)) { camOff = !camOff }
-            CallBtn(Icons.Default.CallEnd, Color.Red) { onEnd() }
-            CallBtn(Icons.Default.Cameraswitch, Color(0xFF2C2C2E)) {}
-        }
-    }
+fun saveLast(c:Context,who:String,code:String){
+ val f=java.text.SimpleDateFormat("EEE, d MMM yyyy, h:mm a",java.util.Locale.getDefault())
+ c.getSharedPreferences("ft",Context.MODE_PRIVATE).edit()
+  .putString("who",who).putString("code",code)
+  .putString("when",f.format(java.util.Date())).apply()
 }
-
-@Composable
-fun CallBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(62.dp).clip(CircleShape).background(bg)) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp))
-    }
+fun lastText(c:Context):String{
+ val p=c.getSharedPreferences("ft",Context.MODE_PRIVATE)
+ val who=p.getString("who",null)?:return "No calls yet"
+ return "$who\n${p.getString("when","")}  •  Code ${p.getString("code","")}"
+}
+fun nowText():String{
+ val h=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+ val greet=when{ h<12->"Good morning"; h<17->"Good afternoon"; else->"Good evening" }
+ val f=java.text.SimpleDateFormat("EEE, d MMM yyyy, h:mm a",java.util.Locale.getDefault())
+ return "$greet\n${f.format(java.util.Date())}"
 }
